@@ -51,8 +51,27 @@ def add_signals(prices):
     return prices
 
 
+
+def add_positions(prices):
+    holding = 0                                                                      # we use this variable to keep track of whether we are holding the index (1) or not (0)
+    positions = []                                                                   # empty list, we will add one value to it every day (1 or 0)
+
+    for i in range(len(prices)):
+        if holding == 0 and prices["buy"].iloc[i]:                                   # if we are not holding the index and there is a buy signal
+            holding = 1                                                              # we buy the index
+        elif holding == 1 and prices["sell"].iloc[i]:                                # if we are holding the index and there is a sell signal
+            holding = 0                                                              # we sell the index
+        positions.append(holding)                                                    # we add the current holding status (1 or 0) to the positions list
+
+    prices["position"] = positions                                                   # creates a new column in the prices table called "position"
+    return prices
+
+
+
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
-    prices = add_signals(prices)                                                      # add the buy and sell signals (adds two new columns to the prices table)
-    print(prices[["Close", "lower", "buy"]].tail(10))                                 # to check: print the last 10 rows of the prices table, showing the closing price vs. the lower band, and whether there is a buy signal
+    prices = add_signals(prices)     
+    prices = add_positions(prices)                                                    # add the positions (adds one new column to the prices table)
+    print(prices[["Close", "buy", "sell", "position"]].tail(20))                      # to check: print the last 20 rows of the prices table, showing the closing price, whether there is a buy signal, whether there is a sell signal, and whether we are holding the index
+
