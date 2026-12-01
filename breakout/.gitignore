@@ -1,0 +1,6 @@
+# Market data (never commit)
+data/
+*.csv
+
+# My results (stay on my computer)
+results/
