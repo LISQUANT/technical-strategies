@@ -39,8 +39,6 @@ def add_bollinger(prices):
     return prices
 
 
-# bollinger bands, signals, positions, returns, stats and the plot go here, one function each
-
 
 if __name__ == "__main__":
     prices = get_prices()
