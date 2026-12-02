@@ -67,11 +67,25 @@ def add_positions(prices):
     return prices
 
 
+ 
+def add_returns(prices):                                                             # calculates the returns of the market and the strategy, taking into account the trading fees
+    prices["market_return"] = prices["Close"].pct_change().fillna(0)                 # daily percentage change in the closing price, which is the market return
+                                                                                     # we created a new column in the prices table called "market_return"
+    prices["held"] = prices["position"].shift(2).fillna(0)                           # we shift the position by 2 days to account for the fact that we can only trade at the close of the day, so we can only hold the index starting from the next day after we buy it
+                                                                                     # held is a new column in the prices table that tells us whether we are holding the index (1) or not (0) on each day, based on our position two days ago
+    trades = prices["held"].diff().abs().fillna(0)                                   # trades is a variable, diff() is today minus yesterday, so it is 1 when we buy and -1 when we sell, abs() makes both count as a trade
+
+    prices["strategy_return"] = prices["held"] * prices["market_return"] - trades * fee
+    return prices                                                                    # new column in the prices table called "strategy_return", which is the return of our strategy (the return of the market when we are holding the index, minus the trading fees when we trade)
+
+
+
 
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
     prices = add_signals(prices)     
     prices = add_positions(prices)                                                    # add the positions (adds one new column to the prices table)
-    print(prices[["Close", "buy", "sell", "position"]].tail(20))                      # to check: print the last 20 rows of the prices table, showing the closing price, whether there is a buy signal, whether there is a sell signal, and whether we are holding the index
+    prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
 
+    print(prices[["Close", "position", "held", "market_return", "strategy_return"]].iloc[-300:-250])  # prints the last 50 rows of the prices table, showing the closing price, position, held status, market return and strategy return
