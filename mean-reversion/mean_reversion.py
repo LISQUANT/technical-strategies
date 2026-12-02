@@ -108,7 +108,21 @@ def print_table(prices):                                                        
     print("trades per year:", round(prices["held"].diff().abs().sum() / years, 1))   # diff abs sum counts the number of trades
 
 
-    
+
+def chart(prices):                                                                    # plots the equity curves of the strategy and the market
+    plt.figure(figsize=(10, 5))                                                       # creates a blank chart size 10x5
+    plt.plot(prices["equity_strategy"], label="Mean Reversion")                       # plots the equity curve of the strategy
+    plt.plot(prices["equity_buyhold"], label="Buy and hold")                          # plots the equity curve of the market
+    plt.title("Equity curves")                                                        # adds a title to the plot
+    plt.ylabel("Equity")                                                              # adds a label to the y-axis
+    plt.legend()                                                                      # adds a legend to the plot
+    plt.grid(True)                                                                    # adds grid lines to the plot
+    plt.savefig("equity_curves.png")                                                  # saves the plot as a PNG file
+    plt.show()                                                                        # shows the plot
+
+
+
+
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
@@ -118,3 +132,4 @@ if __name__ == "__main__":                                                      
     prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold
 
     print_table(prices)                                                               # print the summary statistics of the strategy and the market, and the number of trades per year
+    chart(prices)                                                                     # plot the chart
