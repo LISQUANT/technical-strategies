@@ -100,7 +100,15 @@ def get_stats(returns):                                                         
 
 
 
+def print_table(prices):                                                             # prints the prices table with all the columns we added, but only the last 10 rows
+    years = len(prices) / 252
+    table = pd.DataFrame({"Strategy": get_stats(prices["strategy_return"]),          # creates a new table with two dictionaries
+                          "Buy and hold": get_stats(prices["market_return"])})
+    print(table.round(4))                                                            # round the numbers to 4 decimal places
+    print("trades per year:", round(prices["held"].diff().abs().sum() / years, 1))   # diff abs sum counts the number of trades
 
+
+    
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
@@ -109,5 +117,4 @@ if __name__ == "__main__":                                                      
     prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
     prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold
 
-    print(get_stats(prices["strategy_return"]))                                       # print the total return of the strategy
-    print(get_stats(prices["market_return"]))                                         # print the total return of the market
+    print_table(prices)                                                               # print the summary statistics of the strategy and the market, and the number of trades per year
