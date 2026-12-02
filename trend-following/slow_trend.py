@@ -7,9 +7,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-# ---------------------------------------------------------------
 # Settings
-# ---------------------------------------------------------------
 TICKER = "^GSPC"        # S&P 500 price index
 START = "2000-01-01"
 COST = 0.0005           # 5 bps per trade
@@ -18,16 +16,12 @@ LONG_MA = 200
 MOM_DAYS = 252          # about 12 months of trading days
 DAYS_PER_YEAR = 252
 
-# ---------------------------------------------------------------
 # 1. Data (downloaded every run, never saved to the repository)
-# ---------------------------------------------------------------
 data = yf.download(TICKER, start=START, auto_adjust=True, progress=False)
 price = data["Close"].squeeze().dropna()
 returns = price.pct_change().fillna(0)
 
-# ---------------------------------------------------------------
 # 2. Signals: 1 = invested, 0 = cash
-# ---------------------------------------------------------------
 ma_short = price.rolling(SHORT_MA).mean()
 ma_long = price.rolling(LONG_MA).mean()
 signal_ma = (ma_short > ma_long).astype(int)
@@ -35,9 +29,7 @@ signal_ma = (ma_short > ma_long).astype(int)
 momentum = price / price.shift(MOM_DAYS) - 1
 signal_mom = (momentum > 0).astype(int)
 
-# ---------------------------------------------------------------
 # 3. Backtest
-# ---------------------------------------------------------------
 def backtest(signal):
     """Signal from day t's close is applied to day t+1's return
     (shift by one day = no look-ahead bias). 5 bps charged per trade."""
@@ -61,9 +53,7 @@ results = {
     "Buy & hold": (ret_bh.loc[first_day:], trades_bh.loc[first_day:]),
 }
 
-# ---------------------------------------------------------------
 # 4. Metrics
-# ---------------------------------------------------------------
 def metrics(r, trades):
     equity = (1 + r).cumprod()
     years = len(r) / DAYS_PER_YEAR
@@ -84,9 +74,7 @@ table = pd.DataFrame({name: metrics(r, t) for name, (r, t) in results.items()})
 print(f"\nResults from {first_day.date()} to {price.index[-1].date()}\n")
 print(table)
 
-# ---------------------------------------------------------------
 # 5. Chart
-# ---------------------------------------------------------------
 plt.figure(figsize=(12, 5))
 for name, (r, _) in results.items():
     plt.plot((1 + r).cumprod(), label=name)
