@@ -86,7 +86,21 @@ def add_equity(prices):                                                         
     return prices
 
 
-    
+
+def get_stats(returns):                                                              # calculates summary statistics of the returns for each column in the returns table
+    equity = (1 + returns).cumprod()                                                 # growth of 1$ invested in the strategy or the market, which is the cumulative product of the returns
+    total_return = equity.iloc[-1] - 1                                               # iloc[-1] is the last value of the equity curve, which is the total return
+    years = len(returns) / 252                                                       # there are about 252 trading days in a year
+    annual_return = (1 + total_return) ** (1 / years) - 1                            # yearly rate that gives the same total over the years, which is the annualized return
+    volatility = returns.std() * np.sqrt(252)                                        # standard deviation of the returns, multiplied by the square root of 252 to annualize it
+    drawdown = (equity / equity.cummax() - 1)                                        # cummax is the highest value the equity curve has reached so far, so eq / cummax - 1 is the percentage drop from the peak (the drawdown)
+    max_drawdown = drawdown.min()                                                    # the maximum drawdown is the largest drop from a peak to a trough (the most negative value of the drawdown)
+    return {"total return": total_return, "annual return": annual_return,            # gives a dictionary with all the summary statistics
+            "volatility": volatility, "max drawdown": max_drawdown}            
+
+
+
+
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
@@ -95,4 +109,5 @@ if __name__ == "__main__":                                                      
     prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
     prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold
 
-    print(prices[["Close", "equity_strategy", "equity_buyhold"]].tail())              # print the last 5 rows of the prices table, showing the closing price, the equity curve of the strategy and the equity curve of the market
+    print(get_stats(prices["strategy_return"]))                                       # print the total return of the strategy
+    print(get_stats(prices["market_return"]))                                         # print the total return of the market
