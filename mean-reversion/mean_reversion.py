@@ -80,12 +80,19 @@ def add_returns(prices):                                                        
 
 
 
+def add_equity(prices):                                                              # equity curves are the cumulative returns of the strategy and the market, which show how much money we would have made if we invested 1$
+    prices["equity_strategy"] = (1 + prices["strategy_return"]).cumprod()            # cumprod() is the cumulative product, which means we multiply the returns together to get the total return
+    prices["equity_buyhold"] = (1 + prices["market_return"]).cumprod()               # we are creating two new columns in the prices table called equity_strategy and equity_buyhold
+    return prices
 
+
+    
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
-    prices = add_signals(prices)     
+    prices = add_signals(prices)                                                      # add the buy and sell signals (adds two new columns to the prices table)
     prices = add_positions(prices)                                                    # add the positions (adds one new column to the prices table)
     prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
+    prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold
 
-    print(prices[["Close", "position", "held", "market_return", "strategy_return"]].iloc[-300:-250])  # prints the last 50 rows of the prices table, showing the closing price, position, held status, market return and strategy return
+    print(prices[["Close", "equity_strategy", "equity_buyhold"]].tail())              # print the last 5 rows of the prices table, showing the closing price, the equity curve of the strategy and the equity curve of the market
