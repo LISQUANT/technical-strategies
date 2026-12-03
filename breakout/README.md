@@ -1,62 +1,35 @@
 # Breakout strategy: Donchian channel with ATR stop
 
-Backtest of a breakout strategy on the S&P 500, compared with simply buying and holding the index, after trading costs. The backtest is written from scratch with pandas.
+## Description
 
-## What the script does
+The script backtests a breakout strategy on the S&P 500 (`^GSPC`, daily data from 2000 to November 2026, downloaded with yfinance) and compares it with buying and holding the index, after a 5 bps fee on every trade. It compares three versions:
 
-1. Downloads daily prices for `^GSPC` from Yahoo Finance with `yfinance` (2000-01-01 to 2026-11-14).
-2. Builds a Donchian channel: the upper line is the highest High of the last N days and the lower line is the lowest Low of the last N days. Both lines are shifted by one day so today's price is never compared with a range that contains itself.
-3. Creates the signal. It is 1 (invested) when the Close is above the upper line, 0 (cash) when the Close is below the lower line, and keeps the previous value in between.
-4. Creates a second version with an ATR stop. The entry is the same. The exit happens when the Close falls below the lower line or below the highest Close since entry minus k times the ATR, whichever comes first.
-5. Turns each signal into a position by delaying it one day, so the strategy never trades on the close that produced the signal.
-6. Charges a fee of 5 bps every time the position changes.
-7. Compares the two strategies with buy and hold and saves one image with the equity curves and a table of metrics.
+1. Buy and hold.
+2. Donchian channel: buy when the close is above the highest high of the last N days, sell when it is below the lowest low.
+3. The same strategy with an ATR stop: it also sells when the close falls k ATRs below the highest close since entry.
+
+The strategies are long-only. Each signal is delayed by one day so the strategy never trades on the close that created it. The backtest is written from scratch with pandas.
 
 ## How to run
 
-Install the packages once:
-
 ```
 pip install yfinance pandas numpy matplotlib
-```
-
-Then run the script. It needs an internet connection, and it finds its own folder, so it does not matter where you run it from:
-
-```
 python Quant_technical_breakout_strategy.py
 ```
 
-The script creates two folders next to itself:
+It needs an internet connection. The script creates `data/` and `results/` next to itself, and both are ignored by Git. To test another channel length, change `N` at the top and run it again. Each run saves `results/breakout_N<N>.png` with the equity curves and a table of metrics. The other parameters are `atr_window = 14`, `k = 2` and `fee = 0.0005`, and the index chosen itself. I ran N = 20, 50 and 100.
 
-- `data/` with the downloaded prices (`gspc.csv`)
-- `results/` with one image per run, named `breakout_N<N>.png`
+## What went well
 
-Both folders are listed in `.gitignore` and are not committed. A chart window opens at the end. The image is saved before it opens, so closing the window is enough.
+The whole code runs for all three values of N and produces one image per run. The buy and hold numbers match the index (total return of 4.2, worst fall of 57% in 2007 to 2009), so the data and the metrics look right. Breakout also behaves like a trend-following strategy should, with lower volatility and smaller drawdowns than the index.
 
-## Parameters
+## What was harder
 
-They are all at the top of the relevant section of the script.
+Understanding the terminology and what the strategy does underneath, mainly the ATR and max drawdown. The code was the other difficulty: small details stopped it from working or gave wrong numbers, such as yfinance's two-level column names and a fee typed as 0.05 instead of 0.0005.
 
-| Parameter | Value | Meaning |
-|---|---|---|
-| `N` | 20, 50, 100 (change it and run again) | Length of the Donchian channel in days |
-| `atr_window` | 14 | Days averaged to get the ATR |
-| `k` | 2 | Stop distance in ATRs below the highest close since entry |
-| `fee` | 0.0005 | 5 bps charged on every change of position |
-| `start_date`, `end_date` | 2000-01-01, 2026-11-14 | Period downloaded (the end date is not included) |
+## Strategy Performance
 
-## Metrics
-
-- Total return: final equity value divided by starting value, minus 1.
-- Annualised return: (1 + total return) ^ (252 / number of trading days) - 1.
-- Volatility: standard deviation of daily returns times the square root of 252.
-- Sharpe ratio: annualised return divided by volatility. No risk-free rate is subtracted.
-- Max drawdown: the lowest value of equity divided by its running peak, minus 1.
-- Trades per year: number of position changes divided by years. A buy and a sell each count as one trade, so a full round trip counts as two.
-
-## Results
-
-S&P 500, 2000-01-03 to 2026-11-13, fee 5 bps, ATR window 14 and k = 2. The values are fractions (0.10 = 10%).
+Values are fractions (0.10 = 10%).
 
 | Strategy | Annualised return | Volatility | Max drawdown | Sharpe | Trades per year |
 |---|---|---|---|---|---|
@@ -68,11 +41,8 @@ S&P 500, 2000-01-03 to 2026-11-13, fee 5 bps, ATR window 14 and k = 2. The value
 | Donchian, N = 100 | 0.043 | 0.108 | -0.233 | 0.396 | 1.2 |
 | Donchian + ATR, N = 100 | 0.000 | 0.054 | -0.224 | -0.009 | 7.1 |
 
-## Assumptions and limits
+Buy and hold earned more than every version of the strategy: 6.3% a year, against 3.6% to 4.3% for plain breakout and between -0.6% and 1.2% with the ATR stop. Breakout took about half the risk, with volatility around 11% against 19%, a worst fall of 23% to 35% against 57%, and a Sharpe ratio (0.32 to 0.40) close to the 0.33 of buy and hold. Longer channels traded less and had smaller drawdowns. The ATR stop made things worse: more trades (7 to 11 a year), a lower return and no clear gain in drawdown. With k = 2 the stop is probably too tight, but I did not test other values.
 
-- Long-only: the position is 1 or 0, never short.
-- Cash earns nothing, so time out of the market costs more here than it would in practice.
-- `^GSPC` is a price index, so dividends are not included. There is no slippage and no tax.
-- Returns are close to close, and the position is the signal delayed by one day. That means a trade is assumed to happen at the close that produced the signal. Trading at the next open would be a stricter test, which I did not run.
-- One index, one period, and fixed parameters. There is no separate period for testing.
-- Market data is never committed. The script downloads it again on every run.
+## Assumptions
+
+Cash earns nothing, `^GSPC` is a price index without dividends, and there is no slippage or tax. Returns are close to close, so a trade is assumed to happen at the close that produced the signal. A buy and a sell each count as one trade. Annualised figures use 252 trading days.
