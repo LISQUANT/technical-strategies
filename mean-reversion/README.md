@@ -46,7 +46,7 @@ s&p 500, 2000-01-03 to 2026-10-30, with the 5 bps fee:
 | sharpe ratio | 0.1742 | 0.1334 | 0.3311 |
 | trades per year | 8.8 | 4.9 | - |
 
-![equity curves](equity_curves.png)
+<img src="equity_curves.png" width="700" alt="equity curves">
 
 both versions lose to buy and hold. the strategy has smaller drops (the max drawdown is -43% and -37% against -57%) and lower volatility, but it misses most of the long rise of the market, especially after 2012, so the return is much lower and the sharpe ratio is worse. adding the rsi made it trade less and take less risk, but it also made the return and the sharpe lower.
 
