@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 start_date = "2000-01-01"
 end_date = "2026-10-31"
 fee = 0.0005
+use_rsi = True                                                                       # false = bollinger only (version 1), true = bollinger and rsi (version 2)
 
 
 # get the S&P 500 prices and save them so we only download once
@@ -59,10 +60,13 @@ def add_rsi(prices):
 # mean reversion: prices that move too far from normal tend to come back, so we buy below the lower band and sell when the price is back above the middle line
 def add_signals(prices):
     # the price fell below the lower band, so it looks unusually low: buy
-    prices["buy"] = prices["Close"] < prices["lower"]                                 # we are creating a new column in the prices table called "buy", which is True if the closing price is below the lower band
+    if use_rsi:
+        prices["buy"] = (prices["Close"] < prices["lower"]) & (prices["rsi"] < 30)      # version 2: we are creating a new column in the prices table called "buy", which is True if the closing price is below the lower band AND oversold
+    else:
+        prices["buy"] = prices["Close"] < prices["lower"]                             # version 1: below the lower band only
 
     # the price is back above its normal level: sell
-    prices["sell"] = prices["Close"] > prices["middle"]                               # we are creating a new column in the prices table called "sell", which is True if the closing price is above the middle band
+    prices["sell"] = prices["Close"] > prices["middle"]                               # version 1: we are creating a new column in the prices table called "sell", which is True if the closing price is above the middle band
 
     return prices
 
@@ -111,8 +115,9 @@ def get_stats(returns):                                                         
     volatility = returns.std() * np.sqrt(252)                                        # standard deviation of the returns, multiplied by the square root of 252 to annualize it
     drawdown = (equity / equity.cummax() - 1)                                        # cummax is the highest value the equity curve has reached so far, so eq / cummax - 1 is the percentage drop from the peak (the drawdown)
     max_drawdown = drawdown.min()                                                    # the maximum drawdown is the largest drop from a peak to a trough (the most negative value of the drawdown)
+    sharpe = annual_return / volatility                                              # # return per unit of risk, higher is better
     return {"total return": total_return, "annual return": annual_return,            # gives a dictionary with all the summary statistics
-            "volatility": volatility, "max drawdown": max_drawdown}            
+            "volatility": volatility, "max drawdown": max_drawdown, "sharpe ration": sharpe}            
 
 
 
@@ -133,7 +138,7 @@ def chart(prices):                                                              
     plt.ylabel("Equity")                                                              # adds a label to the y-axis
     plt.legend()                                                                      # adds a legend to the plot
     plt.grid(True)                                                                    # adds grid lines to the plot
-    plt.savefig("equity_curves.png")                                                  # saves the plot as a PNG file
+    plt.savefig("equity_curves_rsi.png" if use_rsi else "equity_curves.png")          # saves the plot as a PNG file
     plt.show()                                                                        # shows the plot
 
 
