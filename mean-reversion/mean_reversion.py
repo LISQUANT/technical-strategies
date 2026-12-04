@@ -8,7 +8,6 @@ import matplotlib.pyplot as plt
 start_date = "2000-01-01"
 end_date = "2026-10-31"
 fee = 0.0005
-use_rsi = True                                                                       # false = bollinger only (version 1), true = bollinger and rsi (version 2)
 
 
 # get the S&P 500 prices and save them so we only download once
@@ -17,7 +16,6 @@ def download_data():
     prices.columns = prices.columns.get_level_values(0)                               # deletes the extra ticker row in the header
     os.makedirs("data", exist_ok=True)                                                # makedirs is the command "make a folder", called "data" in this case, and exist_ok=True means "don't throw an error if the folder already exists"
     prices.to_csv("data/sp500_data.csv")                                              # saves the prices to a CSV file so we don't have to download them again (the columns are Close, High, Low, Open and Volume)
-                                                                                    
 
 
 def get_prices():
@@ -25,7 +23,6 @@ def get_prices():
         download_data()                                                               # calling the function we just defined above to download the data
     prices = pd.read_csv("data/sp500_data.csv", index_col=0, parse_dates=True)        # load the saved file, using the dates as the row labels (as real dates, not text)
     return prices                                                                     # here prices is a different variable than the one in download_data (a table)
-
 
 
 # bollinger bands: a "normal zone" around the price, made of the 20-day average and two bands 2 standard deviations above and below it.
@@ -56,20 +53,18 @@ def add_rsi(prices):
     return prices
 
 
-
 # mean reversion: prices that move too far from normal tend to come back, so we buy below the lower band and sell when the price is back above the middle line
-def add_signals(prices):
+def add_signals(prices, use_rsi):
     # the price fell below the lower band, so it looks unusually low: buy
     if use_rsi:
-        prices["buy"] = (prices["Close"] < prices["lower"]) & (prices["rsi"] < 30)      # version 2: we are creating a new column in the prices table called "buy", which is True if the closing price is below the lower band AND oversold
+        prices["buy"] = (prices["Close"] < prices["lower"]) & (prices["rsi"] < 30)    # version 2: we are creating a new column in the prices table called "buy", which is True if the closing price is below the lower band AND oversold
     else:
         prices["buy"] = prices["Close"] < prices["lower"]                             # version 1: below the lower band only
 
     # the price is back above its normal level: sell
-    prices["sell"] = prices["Close"] > prices["middle"]                               # version 1: we are creating a new column in the prices table called "sell", which is True if the closing price is above the middle band
+    prices["sell"] = prices["Close"] > prices["middle"]                               # we are creating a new column in the prices table called "sell", which is True if the closing price is above the middle band (same for both versions)
 
     return prices
-
 
 
 def add_positions(prices):
@@ -87,17 +82,15 @@ def add_positions(prices):
     return prices
 
 
- 
 def add_returns(prices):                                                             # calculates the returns of the market and the strategy, taking into account the trading fees
     prices["market_return"] = prices["Close"].pct_change().fillna(0)                 # daily percentage change in the closing price, which is the market return
                                                                                      # we created a new column in the prices table called "market_return"
-    prices["held"] = prices["position"].shift(2).fillna(0)                           # we shift the position by 2 days to account for the fact that we can only trade at the close of the day, so we can only hold the index starting from the next day after we buy it
+    prices["held"] = prices["position"].shift(2).fillna(0)                           # we shift the position by 2 days: we see the signal at the close of day t, we can only trade at the close of day t+1, so we only earn the return from day t+2
                                                                                      # held is a new column in the prices table that tells us whether we are holding the index (1) or not (0) on each day, based on our position two days ago
     trades = prices["held"].diff().abs().fillna(0)                                   # trades is a variable, diff() is today minus yesterday, so it is 1 when we buy and -1 when we sell, abs() makes both count as a trade
 
     prices["strategy_return"] = prices["held"] * prices["market_return"] - trades * fee
     return prices                                                                    # new column in the prices table called "strategy_return", which is the return of our strategy (the return of the market when we are holding the index, minus the trading fees when we trade)
-
 
 
 def add_equity(prices):                                                              # equity curves are the cumulative returns of the strategy and the market, which show how much money we would have made if we invested 1$
@@ -106,8 +99,16 @@ def add_equity(prices):                                                         
     return prices
 
 
+# this runs the four steps above
+def run_strategy(prices, use_rsi):
+    prices = add_signals(prices.copy(), use_rsi)                                     # copy() makes a separate copy of the table, so version 1 and version 2 don't overwrite each other's columns
+    prices = add_positions(prices)
+    prices = add_returns(prices)
+    prices = add_equity(prices)
+    return prices                                                                    # gives back the table with all the new columns for this version
 
-def get_stats(returns):                                                              # calculates summary statistics of the returns 
+
+def get_stats(returns):                                                              # calculates summary statistics of the returns
     equity = (1 + returns).cumprod()                                                 # growth of 1$ invested in the strategy or the market, which is the cumulative product of the returns
     total_return = equity.iloc[-1] - 1                                               # iloc[-1] is the last value of the equity curve, which is the total return
     years = len(returns) / 252                                                       # there are about 252 trading days in a year
@@ -115,44 +116,40 @@ def get_stats(returns):                                                         
     volatility = returns.std() * np.sqrt(252)                                        # standard deviation of the returns, multiplied by the square root of 252 to annualize it
     drawdown = (equity / equity.cummax() - 1)                                        # cummax is the highest value the equity curve has reached so far, so eq / cummax - 1 is the percentage drop from the peak (the drawdown)
     max_drawdown = drawdown.min()                                                    # the maximum drawdown is the largest drop from a peak to a trough (the most negative value of the drawdown)
-    sharpe = annual_return / volatility                                              # # return per unit of risk, higher is better
+    sharpe = annual_return / volatility                                              # return per unit of risk, higher is better
     return {"total return": total_return, "annual return": annual_return,            # gives a dictionary with all the summary statistics
-            "volatility": volatility, "max drawdown": max_drawdown, "sharpe ration": sharpe}            
+            "volatility": volatility, "max drawdown": max_drawdown, "sharpe ratio": sharpe}
 
 
-
-def print_table(prices):                                                             # prints the table of statistics for the strategy and the marlet, plus trades per year
-    years = len(prices) / 252
-    table = pd.DataFrame({"Strategy": get_stats(prices["strategy_return"]),          # creates a new table with two dictionaries
-                          "Buy and hold": get_stats(prices["market_return"])})
+def print_table(v1, v2):                                                             # prints the table of statistics for both strategies and the market, plus trades per year
+    years = len(v1) / 252
+    table = pd.DataFrame({"Bollinger": get_stats(v1["strategy_return"]),             # creates a new table with three dictionaries
+                          "Bollinger & RSI": get_stats(v2["strategy_return"]),
+                          "Buy & Hold": get_stats(v1["market_return"])})             # the market return is the same in v1 and v2, so we can use either one
     print(table.round(4))                                                            # round the numbers to 4 decimal places
-    print("trades per year:", round(prices["held"].diff().abs().sum() / years, 1))   # diff abs sum counts the number of trades
+    print("trades per year (Bollinger):", round(v1["held"].diff().abs().sum() / years, 1))   # diff abs sum counts the number of trades
+    print("trades per year (Bollinger & RSI):", round(v2["held"].diff().abs().sum() / years, 1))
 
 
-
-def chart(prices):                                                                    # plots the equity curves of the strategy and the market
-    plt.figure(figsize=(10, 5))                                                       # creates a blank chart size 10x5
-    plt.plot(prices["equity_strategy"], label="Mean Reversion")                       # plots the equity curve of the strategy
-    plt.plot(prices["equity_buyhold"], label="Buy and hold")                          # plots the equity curve of the market
-    plt.title("Equity curves")                                                        # adds a title to the plot
-    plt.ylabel("Equity")                                                              # adds a label to the y-axis
-    plt.legend()                                                                      # adds a legend to the plot
-    plt.grid(True)                                                                    # adds grid lines to the plot
-    plt.savefig("equity_curves_rsi.png" if use_rsi else "equity_curves.png")          # saves the plot as a PNG file
-    plt.show()                                                                        # shows the plot
-
-
+def chart(v1, v2):                                                                   # plots the equity curves of both strategies and the market
+    plt.figure(figsize=(10, 5))                                                      # creates a blank chart size 10x5
+    plt.plot(v1["equity_strategy"], label="Bollinger")                               # plots the equity curve of version 1 (bollinger only)
+    plt.plot(v2["equity_strategy"], label="Bollinger & RSI")                         # plots the equity curve of version 2 (bollinger and rsi)
+    plt.plot(v1["equity_buyhold"], label="Buy & Hold")                               # plots the equity curve of the market
+    plt.title("Equity curves")                                                       # adds a title to the plot
+    plt.ylabel("Equity")                                                             # adds a label to the y-axis
+    plt.legend()                                                                     # adds a legend to the plot
+    plt.grid(True)                                                                   # adds grid lines to the plot
+    plt.savefig("equity_curves.png")                                                 # saves the plot as a PNG file
+    plt.show()                                                                       # shows the plot
 
 
-if __name__ == "__main__":                                                            # this is where the program starts when the file is run
+if __name__ == "__main__":                                                           # this is where the program starts when the file is run
     prices = get_prices()
-    prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
-    prices = add_rsi(prices)                                                          # add the rsi (adds one new column to the prices table)
-    prices = add_signals(prices)                                                      # add the buy and sell signals (adds two new columns to the prices table)
-    prices = add_positions(prices)                                                    # add the positions (adds one new column to the prices table)
-    prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
-    prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold)
-    
-    print(prices[["Close", "rsi"]].tail(10))
-    print_table(prices)                                                               # print the summary statistics of the strategy and the market, and the number of trades per year
-    chart(prices)                                                                     # plot the chart
+    prices = add_bollinger(prices)                                                   # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
+    prices = add_rsi(prices)                                                         # add the rsi (adds one new column to the prices table)
+    v1 = run_strategy(prices, False)                                                 # version 1: runs everything with the bollinger bands only (False = don't use the rsi)
+    v2 = run_strategy(prices, True)                                                  # version 2: runs everything with the bollinger bands and the rsi (True = use the rsi)
+
+    print_table(v1, v2)                                                              # print the summary statistics of both strategies and the market, and the number of trades per year
+    chart(v1, v2)                                                                    # plot the chart with all three equity curves
