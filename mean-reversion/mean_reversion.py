@@ -27,6 +27,8 @@ def get_prices():
 
 
 
+# bollinger bands: a "normal zone" around the price, made of the 20-day average and two bands 2 standard deviations above and below it.
+# a close below the lower band means the price is unusually low
 def add_bollinger(prices):
     # the middle line is the average of the last 20 closing prices
     prices["middle"] = prices["Close"].rolling(20).mean()                             # rolling(20) means "look at the last 20 rows", and mean() means "take the average of those rows"
@@ -40,7 +42,21 @@ def add_bollinger(prices):
     return prices
 
 
+# relative strength index: a score from 0 to 100 showing if the price has mostly risen or fallen over the last 14 days.
+# below 30 means it fell a lot (oversold), above 70 means it rose a lot (overbought)
+def add_rsi(prices):
+    change = prices["Close"].diff()                                                   # today's close minus yesterday's
+    gains = change.clip(lower=0)                                                      # clip(lower=0) means nothing below zero is allowed and every negative value becomes zero (keeps only the rises)
+    losses = -change.clip(upper=0)                                                    # does the opposite of gains (minus sign to make them a size instead of a negative number)
+    avg_gain = gains.rolling(14).mean()                                               # the average rise over the last 14 days
+    avg_loss = losses.rolling(14).mean()                                              # the average fall over the last 14 days
+    rs = avg_gain / avg_loss                                                          # how big the rises are compared to the falls
+    prices["rsi"] = 100 - 100 / (1 + rs)                                              # makes it a score from 0 to 100, creates a new column to the prices table
+    return prices
 
+
+
+# mean reversion: prices that move too far from normal tend to come back, so we buy below the lower band and sell when the price is back above the middle line
 def add_signals(prices):
     # the price fell below the lower band, so it looks unusually low: buy
     prices["buy"] = prices["Close"] < prices["lower"]                                 # we are creating a new column in the prices table called "buy", which is True if the closing price is below the lower band
@@ -87,7 +103,7 @@ def add_equity(prices):                                                         
 
 
 
-def get_stats(returns):                                                              # calculates summary statistics of the returns for each column in the returns table
+def get_stats(returns):                                                              # calculates summary statistics of the returns 
     equity = (1 + returns).cumprod()                                                 # growth of 1$ invested in the strategy or the market, which is the cumulative product of the returns
     total_return = equity.iloc[-1] - 1                                               # iloc[-1] is the last value of the equity curve, which is the total return
     years = len(returns) / 252                                                       # there are about 252 trading days in a year
@@ -100,7 +116,7 @@ def get_stats(returns):                                                         
 
 
 
-def print_table(prices):                                                             # prints the prices table with all the columns we added, but only the last 10 rows
+def print_table(prices):                                                             # prints the table of statistics for the strategy and the marlet, plus trades per year
     years = len(prices) / 252
     table = pd.DataFrame({"Strategy": get_stats(prices["strategy_return"]),          # creates a new table with two dictionaries
                           "Buy and hold": get_stats(prices["market_return"])})
@@ -126,10 +142,12 @@ def chart(prices):                                                              
 if __name__ == "__main__":                                                            # this is where the program starts when the file is run
     prices = get_prices()
     prices = add_bollinger(prices)                                                    # add the bollinger bands: middle line, upper band and lower band (adds three new columns to the prices table)
+    prices = add_rsi(prices)                                                          # add the rsi (adds one new column to the prices table)
     prices = add_signals(prices)                                                      # add the buy and sell signals (adds two new columns to the prices table)
     prices = add_positions(prices)                                                    # add the positions (adds one new column to the prices table)
     prices = add_returns(prices)                                                      # add the returns (adds three new columns to the prices table: market_return, held and strategy_return)
-    prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold
-
+    prices = add_equity(prices)                                                       # add the equity curves (adds two new columns to the prices table, equity_strategy and equity_buyhold)
+    
+    print(prices[["Close", "rsi"]].tail(10))
     print_table(prices)                                                               # print the summary statistics of the strategy and the market, and the number of trades per year
     chart(prices)                                                                     # plot the chart
